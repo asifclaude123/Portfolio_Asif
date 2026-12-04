@@ -9,12 +9,13 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 - [x] Done when: the split site looks pixel-identical to the original in a side-by-side screenshot at 390px and 1440px. (Checked 2026-12-05: Home, Lab, Work at 390 and 1440 identical; only sub-pixel image decode noise.)
 
 **Phase 1: Infra**
-- [ ] GitHub repo, Worker project, `wrangler.jsonc` with assets, D1, R2 bindings. Lock versions in TRD.
-- [ ] Connect Workers Builds to GitHub, deploy static site to `*.workers.dev`.
+- [x] GitHub repo, Worker project, `wrangler.jsonc` with assets, D1, R2 bindings. Lock versions in TRD. (R2 binding added once the `asif-media` bucket exists.)
+- [x] Connect Workers Builds to GitHub, deploy static site to `*.workers.dev`. (Live 2026-12-05 at asif-originals.asifmhofficial-21.workers.dev; `workers_dev: true` set in config so deploys keep the URL on.)
 - Done when: static site live on workers.dev.
 
 **Phase 2: Database + auth (no UI work before this is done)**
-- [ ] Migrations 0001, 0002, 0003 (+ v1.1 tables) applied locally and remote.
+- [ ] Migrations 0001 (all tables incl. v1.1) and 0002 (reels) applied locally and remote. Deploy command `npm run deploy` applies pending migrations before each deploy.
+  - 0003 (seed site_content) moves to Phase 4: its data comes from the section schemas written there.
 - [ ] Cloudflare Access app on `/admin*` + `/api/admin/*`, policy = Mahmud's email; Worker JWT check middleware.
 - Done when: `/api/admin/leads` returns 403 without login and 200 with login.
 
@@ -23,6 +24,7 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 - Done when: every endpoint has a passing request test (vitest + `@cloudflare/vitest-pool-workers`).
 
 **Phase 4: Public wiring**
+- [ ] Write `src/content/sections.ts` and migration `0003_seed_content.sql` (exact current text, links, images).
 - [ ] Mark every editable element in `index.html` with `data-c*` attributes; Worker HTMLRewriter render from `site_content` with fallback. Check: seeded render is pixel-identical to Phase 0.
 - [ ] Forms post to API with offline queue (Journeys A, B), email alert (F11). Reels from API (Journey C).
 - [ ] Insights list + post SSR, nav link, 404.
