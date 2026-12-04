@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "asif-originals",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/insights", "/insights/*", "/media/*"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE_URL": "https://asiforiginals.online"
+  }
+  // Phase 2 adds (IDs from Mahmud's Cloudflare dashboard):
+  // "d1_databases": [{ "binding": "DB", "database_name": "asif-db", "database_id": "<ID>", "migrations_dir": "migrations" }],
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "asif-media" }]
+}

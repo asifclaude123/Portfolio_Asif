@@ -1,0 +1,31 @@
+{
+  "name": "asif-originals-pwa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "extract-images": "node scripts/extract-images.mjs",
+    "build:site": "python3 scripts/split_site.py",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "0.9.1",
+    "hono": "4.13.23",
+    "marked": "15.0.12",
+    "mimetext": "3.0.28",
+    "sanitize-html": "2.18.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261202.1",
+    "@fontsource/barlow-condensed": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/manrope": "5.3.0",
+    "@types/sanitize-html": "2.16.2",
+    "typescript": "5.9.3",
+    "wrangler": "4.171.0"
+  }
+}
