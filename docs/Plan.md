@@ -14,14 +14,15 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 - Done when: static site live on workers.dev.
 
 **Phase 2: Database + auth (no UI work before this is done)**
-- [ ] Migrations 0001 (all tables incl. v1.1) and 0002 (reels) applied locally and remote. Deploy command `npm run deploy` applies pending migrations before each deploy.
+- [x] Migrations 0001 (all tables incl. v1.1) and 0002 (reels) applied locally and remote. (Remote checked 2026-12-05: 7 tables.) Deploy command `npm run deploy` applies pending migrations before each deploy.
   - 0003 (seed site_content) moves to Phase 4: its data comes from the section schemas written there.
-- [ ] Cloudflare Access app on `/admin*` + `/api/admin/*`, policy = Mahmud's email; Worker JWT check middleware.
-- Done when: `/api/admin/leads` returns 403 without login and 200 with login.
+- [x] Worker JWT check middleware (`src/lib/access.ts`), tested with signed test tokens.
+- [ ] Cloudflare Access app on `/admin*` + `/api/admin/*`, policy = info@ + Gmail. Moved to Phase 7: an Access app for a path needs the domain on Cloudflare; on workers.dev Access can only lock the whole Worker. Mahmud chose to add the domain at launch.
+- Done when: `/api/admin/leads` returns 403 without login and 200 with login. (Live: 403 confirmed. 200-with-login proven in tests; live login check in Phase 7.)
 
 **Phase 3: API**
-- [ ] `/api/leads` (validation, honeypot, rate limit), `/api/reels`, admin CRUD, upload, CSV.
-- Done when: every endpoint has a passing request test (vitest + `@cloudflare/vitest-pool-workers`).
+- [x] `/api/leads` (validation, honeypot, rate limit), `/api/reels`, admin CRUD, upload, CSV.
+- Done when: every endpoint has a passing request test (vitest + `@cloudflare/vitest-plugin`). (2026-12-05: 17/17 pass.)
 
 **Phase 4: Public wiring**
 - [ ] Write `src/content/sections.ts` and migration `0003_seed_content.sql` (exact current text, links, images).
@@ -39,6 +40,7 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 - Done when: Lighthouse installable + Performance ≥ 90 mobile.
 
 **Phase 7: Launch**
+- [ ] Cloudflare Access app (moved from Phase 2) + set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` vars; check `/api/admin/me` returns 200 after login.
 - [ ] Connect `asiforiginals.online` as custom domain, redirect workers.dev → domain, Web Analytics on.
 - [ ] Email Routing: create `info@asiforiginals.online` → forward to Mahmud's Gmail, verify destination, test one lead alert. (The email alert can be tested on workers.dev only after the domain is on Cloudflare.)
 - [ ] Final check: forms, admin, offline mode, install on phone.

@@ -1,32 +1,39 @@
 import { Hono } from 'hono';
 import { requireAccess, type AccessUser } from './lib/access';
+import { fail } from './lib/util';
+import pub from './routes/public';
+import admin from './routes/admin';
 
 export type Env = {
   ASSETS: Fetcher;
   DB: D1Database;
+  MEDIA?: R2Bucket; // bound once the asif-media bucket exists
   SITE_URL: string;
   ACCESS_TEAM_DOMAIN: string; // e.g. asiforiginals.cloudflareaccess.com
   ACCESS_AUD: string; // Access application AUD tag
   ADMIN_EMAILS: string; // comma separated
+  IP_SALT?: string; // secret
 };
+export type AppEnv = { Bindings: Env; Variables: { user: AccessUser } };
 
-const app = new Hono<{ Bindings: Env; Variables: { user: AccessUser } }>();
+const app = new Hono<AppEnv>();
 
 app.get('/api/health', (c) => c.json({ ok: true }));
 
-// Phase 2: everything admin sits behind Cloudflare Access + JWT check.
+// Everything admin sits behind Cloudflare Access + JWT check.
 app.use('/api/admin/*', requireAccess);
 app.use('/admin', requireAccess);
 app.use('/admin/*', requireAccess);
+app.route('/api/admin', admin);
 
-app.get('/api/admin/me', (c) => c.json({ email: c.get('user').email }));
+app.route('/', pub);
 
-// Minimal list used for the Phase 2 "Done when" check. Filters, status update and CSV come in Phase 3.
-app.get('/api/admin/leads', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 200').all();
-  return c.json({ leads: results });
-});
-
+app.all('/api/*', (c) => fail(c, 404, 'Not found'));
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+app.onError((err, c) => {
+  console.error(err);
+  return fail(c, 500, 'Something went wrong');
+});
 
 export default app;

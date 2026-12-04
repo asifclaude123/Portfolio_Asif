@@ -7,6 +7,7 @@
 | Runtime | Cloudflare Workers, `compatibility_date` = setup day, `nodejs_compat` flag |
 | Static assets | Workers Static Assets (`assets` binding, `public/`) |
 | Router/API | Hono v4 |
+| Tests | vitest 4 + `@cloudflare/vitest-plugin` (tests run inside workerd with local D1/R2) |
 | Validation | Zod v3 + `@hono/zod-validator` |
 | DB | Cloudflare D1 (SQLite), migrations via `wrangler d1 migrations` |
 | Files | Cloudflare R2 bucket `asif-media` for uploaded images, served at `/media/*` through the Worker |
@@ -21,7 +22,7 @@
 
 **Version rule:** at setup run `npm view <pkg> version` for each package, install that exact version inside the major listed above, commit `package-lock.json`, and write the exact numbers into the table below. After that, never upgrade a major without §7.
 
-Locked versions (Phase 1, 2026-12-05): wrangler 4.171.0 · hono 4.13.23 · zod 3.25.76 · @hono/zod-validator 0.9.1 · marked 15.0.12 · sanitize-html 2.18.2 · mimetext 3.0.28 · typescript 5.9.3 · @cloudflare/workers-types 5.20261202.1 · @fontsource/* 5.3.0 · vitest 4.1.12 + @cloudflare/vitest-pool-workers 0.23.0 (install in Phase 3)
+Locked versions (Phase 1, 2026-12-05): wrangler 4.171.0 · hono 4.13.23 · zod 3.25.76 · @hono/zod-validator 0.9.1 · marked 15.0.12 · sanitize-html 2.18.2 · mimetext 3.0.28 · typescript 5.9.3 · @cloudflare/workers-types 5.20261202.1 · @fontsource/* 5.3.0 · vitest 4.1.12 + @cloudflare/vitest-plugin 1.10.3 (Phase 3; replaces the deprecated `@cloudflare/vitest-pool-workers`, same team, renamed package). `.npmrc` sets `legacy-peer-deps=true` (npm 10 crashes resolving vitest's optional browser peers)
 
 **API**
 | Method | Path | Auth | Body / result |

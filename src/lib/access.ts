@@ -1,7 +1,7 @@
 // Cloudflare Access JWT check (TRD: Worker verifies Cf-Access-Jwt-Assertion, team domain + AUD).
 // Docs: https://developers.cloudflare.com/cloudflare-one/identity/authorization-cookie/validating-json/
 import type { MiddlewareHandler } from 'hono';
-import type { Env } from '../index';
+import type { Env, AppEnv } from '../index';
 
 type Jwk = JsonWebKey & { kid: string };
 let certCache: { at: number; keys: Jwk[] } | null = null;
@@ -57,7 +57,7 @@ export async function verifyAccessJwt(token: string, env: Env): Promise<AccessUs
 }
 
 /** Blocks the request unless a valid Access JWT for an allowed email is present. */
-export const requireAccess: MiddlewareHandler<{ Bindings: Env; Variables: { user: AccessUser } }> = async (c, next) => {
+export const requireAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
   const isApi = c.req.path.startsWith('/api/');
   const deny = (status: 401 | 403, message: string) =>
     isApi ? c.json({ error: { code: status, message } }, status) : c.text(message, status);
