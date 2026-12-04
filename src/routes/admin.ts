@@ -4,7 +4,9 @@ import { zValidator } from '@hono/zod-validator';
 import type { AppEnv } from '../index';
 import { fail, uid, slugify, csvCell } from '../lib/util';
 import { renderMarkdown } from '../lib/markdown';
-import { SECTIONS, isSection, HISTORY_KEEP } from '../content/sections';
+import { SECTIONS, isSection, HISTORY_KEEP, ICONS } from '../content/sections';
+import { SECTION_DEFS } from '../content/generated';
+import { forgetContent } from '../lib/render';
 
 const admin = new Hono<AppEnv>();
 
@@ -174,6 +176,9 @@ admin.delete('/reels/:id', async (c) => {
 });
 
 /* ---------------- Site content (F10) ---------------- */
+// Field definitions drive the admin form (Phase 5).
+admin.get('/content-schema', (c) => c.json({ sections: SECTION_DEFS, icons: ICONS }));
+
 admin.get('/content/:section', async (c) => {
   const s = c.req.param('section');
   if (!isSection(s)) return fail(c, 404, 'Unknown section');
@@ -196,7 +201,7 @@ async function writeSection(env: AppEnv['Bindings'], section: string, data: unkn
          (SELECT id FROM site_content_history WHERE section = ?1 ORDER BY version DESC LIMIT ?2)`,
     ).bind(section, HISTORY_KEEP),
   ]);
-  // Phase 4: purge the edge-cached HTML here.
+  forgetContent();
   return version;
 }
 

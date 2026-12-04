@@ -13,7 +13,7 @@
 | Files | Cloudflare R2 bucket `asif-media` for uploaded images, served at `/media/*` through the Worker |
 | Auth | Cloudflare Access (Zero Trust, free plan) with One-time PIN login on `/admin*` and `/api/admin/*`; policy allows `info@asiforiginals.online` + Mahmud's Gmail. Worker also verifies the `Cf-Access-Jwt-Assertion` JWT (team domain + AUD) |
 | Email alert | Cloudflare Email Routing on `asiforiginals.online` (info@ forwards to Mahmud's Gmail and is a verified destination) + Worker `send_email` binding, message built with `mimetext` v3 |
-| Site content render | Worker serves `index.html` through `HTMLRewriter`: elements marked `data-c="<section>.<field>"` (text/html), `data-c-img`, `data-c-href`, and `data-c-list` templates are filled from `site_content`. Response cached at the edge 60 s and purged on save. The static text in `index.html` stays as fallback if D1 fails. |
+| Site content render | Worker serves `index.html` through `HTMLRewriter`: elements marked `data-c="<section>.<field>"` (text/html), `data-c-img`, `data-c-href`, and `data-c-list` templates are filled from `site_content`. Each isolate keeps the content in memory for 15 s and drops it on save (no edge cache), so edits are live in under a minute. The static text in `index.html` stays as fallback if D1 fails. |
 | Markdown | `marked` v15 + `sanitize-html` before storing rendered HTML |
 | Frontend | Vanilla HTML/CSS/JS (ported file split into `index.html`, `css/site.css`, `js/site.js`). No framework. Admin: vanilla JS + same CSS. |
 | PWA | Hand-written `sw.js` (no Workbox) |

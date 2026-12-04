@@ -10,7 +10,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/insights", "/insights/*", "/media/*"]
+    "run_worker_first": ["/", "/index.html", "/api/*", "/admin", "/admin/*", "/insights", "/insights/*", "/media/*"]
   },
   "observability": { "enabled": true },
   "vars": {

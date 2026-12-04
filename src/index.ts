@@ -5,6 +5,7 @@ import pub from './routes/public';
 import admin from './routes/admin';
 import ins from './routes/insights';
 import type { EmailBinding } from './lib/alert';
+import { renderPage } from './lib/render';
 
 export type Env = {
   ASSETS: Fetcher;
@@ -35,6 +36,17 @@ app.route('/', pub);
 app.route('/', ins);
 
 app.all('/api/*', (c) => fail(c, 404, 'Not found'));
+
+// F10: the home page is filled from site_content (static file is the fallback).
+const home = async (c: import('hono').Context<AppEnv>) => {
+  const url = new URL(c.req.url);
+  url.pathname = '/'; // assets serve index.html at /
+  const res = await c.env.ASSETS.fetch(new Request(url, c.req.raw));
+  if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  return renderPage(c.env, res);
+};
+app.get('/', home);
+app.get('/index.html', home);
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
 app.onError((err, c) => {

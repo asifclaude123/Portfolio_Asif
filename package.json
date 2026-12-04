@@ -7,6 +7,7 @@
     "deploy": "wrangler d1 migrations apply asif-db --remote && wrangler deploy",
     "extract-images": "node scripts/extract-images.mjs",
     "build:site": "python3 scripts/split_site.py",
+    "mark-content": "python3 scripts/mark_content.py",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

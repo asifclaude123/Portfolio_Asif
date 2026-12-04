@@ -222,30 +222,90 @@ describe('admin reels', () => {
   });
 });
 
-/* ---------------- admin: site content ---------------- */
-describe('admin content', () => {
-  it('save, history, keeps 20 versions, restore', async () => {
-    expect(await (await asAdmin('/api/admin/content/hero')).json()).toEqual({ section: 'hero', content: null });
-    expect((await asAdmin('/api/admin/content/nope')).status).toBe(404);
-    expect((await asAdmin('/api/admin/content/hero', json({ data: 'text' }, 'PUT'))).status).toBe(400);
+/* ---------------- admin: site content (F10) ---------------- */
+type Hero = Record<string, unknown> & { span_3: string; li_list: { li: string; icon: string }[] };
+const getSection = async <T,>(s: string) =>
+  ((await (await asAdmin(`/api/admin/content/${s}`)).json()) as { content: { data: T; version: number; updated_by: string } }).content;
+const staticHome = async () => (await env.ASSETS.fetch(new Request(BASE + '/'))).text();
 
-    for (let i = 1; i <= 22; i++) {
-      const r = await asAdmin('/api/admin/content/hero', json({ data: { h1: `Line ${i}` } }, 'PUT'));
+describe('admin content', () => {
+  it('seeded page renders byte-identical to the static file', async () => {
+    const r = await call('/');
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe(await staticHome());
+  });
+
+  it('save shows on the page, keeps 20 versions, restore works', async () => {
+    const seed = await getSection<Hero>('hero');
+    expect(seed.version).toBe(1);
+    expect(seed.data.span_3).toBe('Strategy first.');
+    expect((await asAdmin('/api/admin/content/nope')).status).toBe(404);
+
+    for (let i = 2; i <= 23; i++) {
+      const r = await asAdmin('/api/admin/content/hero', json({ data: { ...seed.data, span_3: `Line ${i}` } }, 'PUT'));
       expect(await r.json()).toEqual({ ok: true, version: i });
     }
-    const cur = (await (await asAdmin('/api/admin/content/hero')).json()) as { content: { data: { h1: string }; version: number; updated_by: string } };
-    expect(cur.content).toMatchObject({ data: { h1: 'Line 22' }, version: 22, updated_by: ADMIN });
+    const cur = await getSection<Hero>('hero');
+    expect(cur).toMatchObject({ version: 23, updated_by: ADMIN });
+    expect(await (await call('/')).text()).toContain('<span data-c="hero:span_3">Line 23</span>');
 
     const h = (await (await asAdmin('/api/admin/content/hero/history')).json()) as { history: { version: number }[] };
     expect(h.history.length).toBe(20);
-    expect(h.history[0].version).toBe(22);
-    expect(h.history.at(-1)!.version).toBe(3);
+    expect(h.history[0].version).toBe(23);
 
     const rs = await asAdmin('/api/admin/content/hero/restore/5', { method: 'POST' });
-    expect(await rs.json()).toEqual({ ok: true, version: 23 });
-    const after = (await (await asAdmin('/api/admin/content/hero')).json()) as { content: { data: { h1: string } } };
-    expect(after.content.data.h1).toBe('Line 5');
+    expect(await rs.json()).toEqual({ ok: true, version: 24 });
+    expect((await getSection<Hero>('hero')).data.span_3).toBe('Line 5');
     expect((await asAdmin('/api/admin/content/hero/restore/1', { method: 'POST' })).status).toBe(404);
+
+    // put the seed back for the other tests
+    await asAdmin('/api/admin/content/hero', json({ data: seed.data }, 'PUT'));
+    expect(await (await call('/')).text()).toBe(await staticHome());
+  });
+
+  it('validates: unknown fields, empty required text, bad links, unsafe HTML', async () => {
+    const seed = await getSection<Hero>('hero');
+    const put = (data: unknown) => asAdmin('/api/admin/content/hero', json({ data }, 'PUT'));
+    expect((await put({ ...seed.data, extra: 'x' })).status).toBe(400);
+    expect((await put({ ...seed.data, span_3: '' })).status).toBe(400);
+    const svc = await getSection<Record<string, unknown>>('contact');
+    const linkKey = Object.keys(svc.data).find((k) => k.endsWith('_link'))!;
+    expect((await asAdmin('/api/admin/content/contact', json({ data: { ...svc.data, [linkKey]: 'javascript:alert(1)' } }, 'PUT'))).status).toBe(400);
+
+    expect((await put({ ...seed.data, span: 'Hi <mark>you</mark><script>x()</script><img src=x onerror=y>' })).status).toBe(200);
+    expect((await getSection<Hero>('hero')).data.span).toBe('Hi <mark>you</mark>');
+    expect((await put({ ...seed.data, span_3: '<b>bold</b> & co' })).status).toBe(200);
+    expect((await getSection<Hero>('hero')).data.span_3).toBe('bold &amp; co');
+    await put(seed.data);
+  });
+
+  it('lists: add, remove and reorder items, icons included', async () => {
+    const seed = await getSection<Hero>('hero');
+    const list = [{ li: 'New first point', icon: '#i-globe' }, ...seed.data.li_list.slice(1)];
+    expect((await asAdmin('/api/admin/content/hero', json({ data: { ...seed.data, li_list: list } }, 'PUT'))).status).toBe(200);
+    const page = await (await call('/')).text();
+    const trust = page.slice(page.indexOf('data-c-list="hero:li_list"'), page.indexOf('</ul>', page.indexOf('data-c-list="hero:li_list"')));
+    expect((trust.match(/<li>/g) || []).length).toBe(3);
+    expect(trust).toContain('New first point');
+    expect(trust).toContain('#i-globe');
+    expect((await asAdmin('/api/admin/content/hero', json({ data: { ...seed.data, li_list: [{ li: 'x', icon: '#i-nope' }] } }, 'PUT'))).status).toBe(400);
+
+    const svc = await getSection<{ svc_list: { chip_list: unknown[] }[] }>('services');
+    const fewer = { ...svc.data, svc_list: svc.data.svc_list.slice(0, 5).reverse() };
+    expect((await asAdmin('/api/admin/content/services', json({ data: fewer }, 'PUT'))).status).toBe(200);
+    const p2 = await (await call('/')).text();
+    expect((p2.match(/<article class="svc">/g) || []).length).toBe(5);
+    expect(p2.indexOf('Tracking &amp; Attribution') < 0).toBe(true);
+
+    await asAdmin('/api/admin/content/hero', json({ data: seed.data }, 'PUT'));
+    await asAdmin('/api/admin/content/services', json({ data: svc.data }, 'PUT'));
+    expect(await (await call('/')).text()).toBe(await staticHome());
+  });
+
+  it('content-schema lists every section with fields', async () => {
+    const r = (await (await asAdmin('/api/admin/content-schema')).json()) as { sections: { name: string; fields: unknown[] }[] };
+    expect(r.sections.map((s) => s.name)).toContain('lab-faq');
+    expect(r.sections.every((s) => s.fields.length > 0)).toBe(true);
   });
 });
 
