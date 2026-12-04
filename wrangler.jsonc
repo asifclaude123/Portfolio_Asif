@@ -22,7 +22,6 @@
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "asif-db", "database_id": "068564d0-180a-4a27-b711-b05080aecae6", "migrations_dir": "migrations" }
-  ]
-  // Phase 2 adds (IDs from Mahmud's Cloudflare dashboard):
-  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "asif-media" }]
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "asif-media" }]
 }
