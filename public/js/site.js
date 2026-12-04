@@ -4,22 +4,19 @@
   const WA='8801642240401';
 
   /* ---------- reel data (swap `img` for a `video` URL later) ---------- */
-  const REELS=[
-    {ep:'Ep 01',t:'Why ad cost jumps on day 3',d:'Ads do well for two days, then get expensive. The learning phase explains it, and the fix is not a new ad.',img:'/img/lab-photo.webp',dur:'0:58'},
-    {ep:'Ep 02',t:'Doubled budget, fewer orders',d:'More spend pushes the auction into colder audiences. Here is why diminishing returns hit, and what to check first.',img:'/img/reel-02.webp',dur:'1:04'},
-    {ep:'Ep 03',t:'Scale without breaking CPA',d:'Horizontal first, vertical second. New audiences and angles at the same budget, then 20% steps on the winners.',img:'/img/reel-03.webp',dur:'1:12'},
-    {ep:'Ep 04',t:'Your business on one app?',d:'If your Meta account goes down tomorrow, how long does revenue last? The case for a second and third channel.',img:'/img/about-photo.webp',dur:'0:49'},
-    {ep:'Ep 05',t:'Google Ads for D2C brands',d:'Meta interrupts, Google gets found. Why Shopping campaigns catch buyers who are already searching.',img:'/img/reel-05.webp',dur:'1:08'},
-    {ep:'Ep 06',t:'Your cheapest customer',d:'A new buyer can cost ten times more than a returning one. Win-back and post-purchase flows that bring them back.',img:'/img/reel-02.webp',dur:'0:55'}
-  ];
+  // Reels come from /api/reels (Journey C). Last good copy is kept for offline use.
+  let REELS=[];
+  const escH=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const waLink=r=>'https://wa.me/'+WA+'?text='+encodeURIComponent('Hi Mahmud, I watched "'+r.t+'" and want to talk about my brand.');
 
   /* ---------- reel rail with infinite auto-scroll + centre focus ---------- */
   const track=$('#railTrack');
-  track.innerHTML=REELS.map((r,i)=>`<button class="tile" type="button" data-i="${i}" aria-label="Watch reel: ${r.t}">
-      <img src="${r.img}" alt="" loading="lazy"><span class="ep">${r.ep}</span>
+  function renderReels(){
+    track.innerHTML=REELS.map((r,i)=>`<button class="tile" type="button" data-i="${i}" aria-label="Watch reel: ${escH(r.t)}">
+      <img src="${escH(r.img)}" alt="" loading="lazy"><span class="ep">${escH(r.ep)}</span>
       <span class="play"><svg><use href="#i-play"/></svg></span>
-      <span class="cap"><b>${r.t}</b><span>${r.dur} · Tap to watch</span></span></button>`).join('');
+      <span class="cap"><b>${escH(r.t)}</b><span>${escH(r.dur)} · Tap to watch</span></span></button>`).join('');
+  }
   function autoScroll(el,scale){
     const tr=el.firstElementChild, speed=parseFloat(el.dataset.speed)||.3;
     const items=[...tr.children]; if(!items.length)return;
@@ -40,7 +37,14 @@
     el.addEventListener('touchstart',pause,{passive:true});el.addEventListener('touchend',()=>resume(),{passive:true});
     el.addEventListener('focusin',pause);el.addEventListener('focusout',()=>resume());
   }
-  autoScroll($('#rail'),true);
+  (async function loadReels(){
+    const map=x=>({ep:x.ep,t:x.title,d:x.description||'',img:x.thumb_url,dur:x.duration||'',video:x.video_url||''});
+    let list=null;
+    try{const r=await fetch('/api/reels');if(r.ok){list=(await r.json()).reels.map(map);try{localStorage.setItem('ao-reels',JSON.stringify(list))}catch(e){}}}catch(e){}
+    if(!list){try{list=JSON.parse(localStorage.getItem('ao-reels')||'null')}catch(e){}}
+    if(!list||!list.length){$('#rail').hidden=true;return}
+    REELS=list;renderReels();autoScroll($('#rail'),true);
+  })();
   autoScroll($('#svcRail'),false);
 
   /* ---------- fullscreen viewer: vertical infinite scroll ---------- */
@@ -48,8 +52,8 @@
   function slide(i){
     const r=REELS[i%REELS.length];
     const s=document.createElement('article');s.className='slide';
-    s.innerHTML=`<img src="${r.img}" alt="">
-      <div class="vcard"><div class="txt"><span class="ep">${r.ep} · ${r.dur}</span><h3>${r.t}</h3></div>
+    s.innerHTML=`<img src="${escH(r.img)}" alt="">
+      <div class="vcard"><div class="txt"><span class="ep">${escH(r.ep)} · ${escH(r.dur)}</span><h3>${escH(r.t)}</h3></div>
       <a class="btn btn-wa" href="${waLink(r)}" target="_blank" rel="noopener"><svg><use href="#i-wa"/></svg>CONTACT NOW</a></div>
       <div class="vhint">Swipe up for next reel</div>`;
     return s;
@@ -60,7 +64,8 @@
   }
   function closeViewer(){viewer.hidden=true;vs.innerHTML='';document.body.style.overflow=''}
   vs.addEventListener('scroll',()=>{const h=vs.clientHeight||1;const idx=Math.round(vs.scrollTop/h);if(vs.children.length-idx<=3)fill(3)},{passive:true});
-  track.addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)openViewer(+b.dataset.i)});
+  track.addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const r=REELS[(+b.dataset.i)%REELS.length];
+    if(r&&r.video){window.open(r.video,'_blank','noopener');return}openViewer(+b.dataset.i)});
   $('#vClose').addEventListener('click',closeViewer);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!viewer.hidden)closeViewer()});
 
@@ -99,24 +104,46 @@
   $$('[data-copy]').forEach(b=>b.addEventListener('click',()=>copy(b.dataset.copy,b.closest('.rr').querySelector('.v'))));
 
   /* ---------- forms -> WhatsApp message ---------- */
-  function wire(f,build,ids,req){
-    $(f).addEventListener('submit',e=>{
+  /* Lead queue: if the API cannot be reached, keep the lead in IndexedDB and retry later. */
+  const Q={db:null,
+    open(){return this.db||(this.db=new Promise((ok,no)=>{try{const r=indexedDB.open('ao-leads',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))},
+    async add(v){const d=await this.open();return new Promise(ok=>{const t=d.transaction('q','readwrite');t.objectStore('q').add(v);t.oncomplete=ok;t.onerror=ok})},
+    async flush(){const d=await this.open();const all=await new Promise(ok=>{const out=[];const t=d.transaction('q');t.objectStore('q').openCursor().onsuccess=e=>{const c=e.target.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)}});
+      for(const [k,v] of all){try{const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});
+        if(r.ok||r.status===400){await new Promise(ok=>{const t=d.transaction('q','readwrite');t.objectStore('q').delete(k);t.oncomplete=ok;t.onerror=ok})}}catch(e){break}}}};
+  addEventListener('load',()=>{Q.flush().catch(()=>{});if('serviceWorker' in navigator&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>r.sync&&r.sync.register('ao-leads')).catch(()=>{})});
+  addEventListener('online',()=>Q.flush().catch(()=>{}));
+
+  function wire(f,build,ids,req,payload){
+    const form=$(f),btn=form.querySelector('button[type="submit"]'),label=btn.innerHTML;
+    form.addEventListener('submit',async e=>{
       e.preventDefault();
       const miss=req.filter(id=>!$(id).value.trim());
       if(miss.length){$(ids.err).textContent='Please fill in your name and contact before continuing.';$(miss[0]).focus();return}
       const text=build();$(ids.text).textContent=text;
       $(ids.wa).href='https://wa.me/'+WA+'?text='+encodeURIComponent(text);
+      const data=Object.assign(payload(),{website2:(form.querySelector('[name="website2"]')||{}).value||'',source_page:location.pathname+location.hash});
+      btn.disabled=true;btn.textContent='Sending…';
+      let msg='If WhatsApp does not open, copy the text and send it to 01642240401.';
+      try{
+        const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        if(r.status===429)msg='Too many tries. Please use WhatsApp.';
+        else if(!r.ok&&r.status!==400)await Q.add(data);
+      }catch(err){await Q.add(data).catch(()=>{})}
+      btn.disabled=false;btn.innerHTML=label;
       $(ids.res).hidden=false;
-      $(ids.err).textContent='If WhatsApp does not open, copy the text and send it to 01642240401.';
+      $(ids.err).textContent=msg;
     });
     $(ids.copy).addEventListener('click',()=>copy($(ids.text).textContent,$(ids.text)));
   }
   wire('#auditForm',()=>{const sp=(document.querySelector('input[name="spend"]:checked')||{}).value||'';const note=$('#a-note').value.trim();
     return `Hi Mahmud, I'd like a growth audit.\n\nName: ${$('#a-name').value.trim()}\nBrand: ${$('#a-brand').value.trim()}\nWebsite: ${$('#a-site').value.trim()||'Not shared'}\nMonthly ad spend: ${sp}\nBiggest problem: ${$('#a-issue').value}${note?'\nNotes: '+note:''}`},
-    {text:'#auditText',wa:'#auditWa',copy:'#auditCopy',res:'#auditResult',err:'#auditErr'},['#a-name','#a-brand']);
+    {text:'#auditText',wa:'#auditWa',copy:'#auditCopy',res:'#auditResult',err:'#auditErr'},['#a-name','#a-brand'],
+    ()=>({form:'audit',name:$('#a-name').value.trim(),brand:$('#a-brand').value.trim(),site:$('#a-site').value.trim(),spend:(document.querySelector('input[name="spend"]:checked')||{}).value||'',issue:$('#a-issue').value,note:$('#a-note').value.trim()}));
   wire('#labForm',()=>{const tr=(document.querySelector('input[name="track"]:checked')||{}).value||'';
     return `Hi Mahmud, please add me to the MediaBuyers Lab waitlist.\n\nName: ${$('#l-name').value.trim()}\nContact: ${$('#l-contact').value.trim()}\nInterested in: ${tr}\nI am a: ${$('#l-role').value}`},
-    {text:'#labText',wa:'#labWa',copy:'#labCopy',res:'#labResult',err:'#labErr'},['#l-name','#l-contact']);
+    {text:'#labText',wa:'#labWa',copy:'#labCopy',res:'#labResult',err:'#labErr'},['#l-name','#l-contact'],
+    ()=>({form:'waitlist',name:$('#l-name').value.trim(),contact:$('#l-contact').value.trim(),track:(document.querySelector('input[name="track"]:checked')||{}).value||'',role:$('#l-role').value}));
 
   /* ---------- media buyer personality test ---------- */
   // Two axes, type-indicator style: D (data) vs C (creative) = how you decide; X (explorer) vs O (optimizer) = how you move.

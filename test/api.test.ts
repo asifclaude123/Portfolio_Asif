@@ -273,3 +273,52 @@ describe('admin upload', () => {
     expect((await up(big)).status).toBe(413);
   });
 });
+
+/* ---------------- Insights pages (F5) ---------------- */
+describe('insights SSR', () => {
+  it('list shows published posts only, post page renders, unknown slug is 404', async () => {
+    await asAdmin('/api/admin/posts', json({ title: 'Live Post', excerpt: 'Short note', body_md: 'Hello **world**', published: true }));
+    await asAdmin('/api/admin/posts', json({ title: 'Draft Post', body_md: 'draft', published: false }));
+    const list = await call('/insights');
+    expect(list.status).toBe(200);
+    const html = await list.text();
+    expect(html).toContain('href="/insights/live-post"');
+    expect(html).not.toContain('Draft Post');
+    expect(html).toContain('<header class="nav">');
+    expect(html).toContain('href="/#reels"');
+    expect(html).toContain('<link rel="canonical" href="https://asiforiginals.online/insights">');
+
+    const post = await call('/insights/live-post');
+    expect(post.status).toBe(200);
+    const ph = await post.text();
+    expect(ph).toContain('<strong>world</strong>');
+    expect(ph).toContain('<meta name="description" content="Short note">');
+
+    expect((await call('/insights/draft-post')).status).toBe(404);
+    expect((await call('/insights/nope')).status).toBe(404);
+  });
+});
+
+/* ---------------- Lead email alert (F11) ---------------- */
+describe('lead alert', () => {
+  it('no email binding: lead saved, email_sent stays 0', async () => {
+    const r = await call('/api/leads', ip('5.5.5.5', json({ form: 'audit', name: 'Mail', brand: 'B' })));
+    const { id } = (await r.json()) as { id: string };
+    await new Promise((ok) => setTimeout(ok, 50));
+    const row = await env.DB.prepare('SELECT email_sent FROM leads WHERE id = ?').bind(id).first<{ email_sent: number }>();
+    expect(row!.email_sent).toBe(0);
+  });
+
+  it('sends one message with all fields, and returns false on failure', async () => {
+    const { sendLeadAlert } = await import('../src/lib/alert');
+    const sent: Record<string, unknown>[] = [];
+    const base = { ...env, ALERT_TO: 'info@asiforiginals.online', ALERT_FROM: 'noreply@asiforiginals.online', SITE_URL: 'https://asiforiginals.online' };
+    const ok = await sendLeadAlert({ ...base, ALERT_EMAIL: { send: async (m) => { sent.push(m); return {}; } } }, 'id1', { form: 'waitlist', name: 'Nila', contact: '017', track: 'Foundations', role: 'Student' });
+    expect(ok).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'info@asiforiginals.online', subject: 'New lead: Lab waitlist · Nila' });
+    expect(String(sent[0].text)).toContain('Contact: 017');
+    const bad = await sendLeadAlert({ ...base, ALERT_EMAIL: { send: async () => { throw new Error('x'); } } }, 'id2', { form: 'audit', name: 'Q' });
+    expect(bad).toBe(false);
+  });
+});

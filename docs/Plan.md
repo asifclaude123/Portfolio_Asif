@@ -27,8 +27,8 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 **Phase 4: Public wiring**
 - [ ] Write `src/content/sections.ts` and migration `0003_seed_content.sql` (exact current text, links, images).
 - [ ] Mark every editable element in `index.html` with `data-c*` attributes; Worker HTMLRewriter render from `site_content` with fallback. Check: seeded render is pixel-identical to Phase 0.
-- [ ] Forms post to API with offline queue (Journeys A, B), email alert (F11). Reels from API (Journey C).
-- [ ] Insights list + post SSR, nav link, 404.
+- [x] Forms post to API with offline queue (Journeys A, B), email alert code (F11; `send_email` binding `ALERT_EMAIL` added in Phase 7). Reels from API (Journey C). Honeypot field `website2` added to both forms.
+- [x] Insights list + post SSR, nav link, 404.
 - Done when: submitting both forms creates rows; reels render from DB.
 
 **Phase 5: Admin UI**
@@ -40,6 +40,7 @@ Tick in `/docs/Plan.md` as you go. Do not skip ahead.
 - Done when: Lighthouse installable + Performance ≥ 90 mobile.
 
 **Phase 7: Launch**
+- [ ] Email Service: onboard `asiforiginals.online` as sender, add `"send_email": [{ "name": "ALERT_EMAIL" }]` to wrangler.jsonc, test one lead alert.
 - [ ] Cloudflare Access app (moved from Phase 2) + set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` vars; check `/api/admin/me` returns 200 after login.
 - [ ] Connect `asiforiginals.online` as custom domain, redirect workers.dev → domain, Web Analytics on.
 - [ ] Email Routing: create `info@asiforiginals.online` → forward to Mahmud's Gmail, verify destination, test one lead alert. (The email alert can be tested on workers.dev only after the domain is on Cloudflare.)

@@ -16,6 +16,8 @@
   "vars": {
     "SITE_URL": "https://asiforiginals.online",
     "ADMIN_EMAILS": "info@asiforiginals.online,asifmhofficial.21@gmail.com",
+    "ALERT_TO": "info@asiforiginals.online",
+    "ALERT_FROM": "noreply@asiforiginals.online",
     // Filled after Cloudflare Access is set up (Phase 2 step 2):
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""

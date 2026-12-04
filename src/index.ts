@@ -3,6 +3,8 @@ import { requireAccess, type AccessUser } from './lib/access';
 import { fail } from './lib/util';
 import pub from './routes/public';
 import admin from './routes/admin';
+import ins from './routes/insights';
+import type { EmailBinding } from './lib/alert';
 
 export type Env = {
   ASSETS: Fetcher;
@@ -13,6 +15,9 @@ export type Env = {
   ACCESS_AUD: string; // Access application AUD tag
   ADMIN_EMAILS: string; // comma separated
   IP_SALT?: string; // secret
+  ALERT_EMAIL?: EmailBinding; // send_email binding, added in Phase 7
+  ALERT_TO?: string;
+  ALERT_FROM?: string;
 };
 export type AppEnv = { Bindings: Env; Variables: { user: AccessUser } };
 
@@ -27,6 +32,7 @@ app.use('/admin/*', requireAccess);
 app.route('/api/admin', admin);
 
 app.route('/', pub);
+app.route('/', ins);
 
 app.all('/api/*', (c) => fail(c, 404, 'Not found'));
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));

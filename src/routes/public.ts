@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import type { AppEnv } from '../index';
 import { fail, uid, sha256Hex, clientIp } from '../lib/util';
+import { sendLeadAlert } from '../lib/alert';
 
 const RATE_LIMIT = 5;
 const RATE_WINDOW_S = 10 * 60;
@@ -76,7 +77,12 @@ pub.post(
     c.executionCtx.waitUntil(
       c.env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?1').bind(windowStart - RATE_WINDOW_S).run(),
     );
-    // F11 email alert is added in Phase 4.
+    // F11: alert email after the save. Never blocks or fails the visitor's request.
+    c.executionCtx.waitUntil(
+      sendLeadAlert(c.env, id, b).then((ok) =>
+        ok ? c.env.DB.prepare('UPDATE leads SET email_sent = 1 WHERE id = ?1').bind(id).run() : undefined,
+      ),
+    );
     return c.json({ id });
   },
 );
